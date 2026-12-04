@@ -189,3 +189,63 @@ document.addEventListener('DOMContentLoaded', () => {
         renderCart();
     });
 });
+
+// Автоматическое создание выдвижной корзины
+document.addEventListener('DOMContentLoaded', () => {
+    const openBtn = document.getElementById('open-cart-btn');
+    const orderBox = document.querySelector('.order-box');
+    const cartItems = document.getElementById('cart-items');
+    const orderForm = document.getElementById('order-form');
+    if (!openBtn || !orderBox) return;
+
+    // Создаем выдвижную панель
+    const overlay = document.createElement('div');
+    overlay.className = 'cart-overlay';
+
+    const drawer = document.createElement('aside');
+    drawer.className = 'cart-drawer';
+    drawer.innerHTML = `
+        <div class="cart-drawer-header">
+            <h3>🛒 Ваша корзина</h3>
+            <div>
+                <button type="button" id="clear-cart-btn" class="btn-clear-cart hidden">Очистить</button>
+                <button type="button" id="close-cart-btn" class="drawer-close-btn">✕</button>
+            </div>
+        </div>
+        <div class="cart-drawer-body" id="drawer-body"></div>
+    `;
+
+    document.body.append(overlay, drawer);
+    const drawerBody = document.getElementById('drawer-body');
+    drawerBody.append(cartItems, document.querySelector('.cart-total'), orderForm);
+    orderBox.closest('.order-sidebar')?.remove();
+
+    const toggleCart = (state) => {
+        drawer.classList.toggle('open', state);
+        overlay.classList.toggle('open', state);
+    };
+
+    openBtn.addEventListener('click', () => toggleCart(true));
+    document.getElementById('close-cart-btn').addEventListener('click', () => toggleCart(false));
+    overlay.addEventListener('click', () => toggleCart(false));
+    orderForm.addEventListener('submit', () => toggleCart(false));
+
+    // Обновляем счетчик на кнопке в шапке при изменении корзины
+    const observer = new MutationObserver(() => {
+        let count = 0;
+        cartItems.querySelectorAll('.cart-item-qty').forEach(el => {
+            count += parseInt(el.textContent.replace(/\D/g, '')) || 0;
+        });
+        document.getElementById('header-cart-count').textContent = count;
+        document.getElementById('clear-cart-btn').classList.toggle('hidden', count === 0);
+    });
+    observer.observe(cartItems, { childList: true, subtree: true });
+
+    // Кнопка очистки
+    document.getElementById('clear-cart-btn').addEventListener('click', () => {
+        document.querySelectorAll('.dish-card.in-cart').forEach(card => {
+            const minus = card.querySelector('.btn-minus');
+            while (card.classList.contains('in-cart')) minus.click();
+        });
+    });
+});
