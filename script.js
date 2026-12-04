@@ -249,3 +249,81 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 });
+
+// Модальное окно "Специальные предложения"
+document.addEventListener('DOMContentLoaded', () => {
+    const promoLink = document.querySelector('a[href="#info"]');
+    if (!promoLink) return;
+
+    const promoModal = document.createElement('div');
+    promoModal.id = 'promo-modal';
+    promoModal.className = 'modal';
+    promoModal.innerHTML = `
+        <div class="modal-content promo-modal-content">
+            <button type="button" id="close-promo" class="modal-close-x">✕</button>
+            <h4>🔥 Специальные предложения</h4>
+            
+            <div class="promo-list">
+                <div class="promo-card">
+                    <div class="promo-header">
+                        <span class="promo-title">🍲 Комбо «Студенческий обед»</span>
+                        <span class="promo-badge">320 ₽ вместо 380 ₽</span>
+                    </div>
+                    <p>Борщ со сметаной + Котлета пожарская с пюре + Компот. Сытный набор на большой перемене, только в приложении!</p>
+                    <button type="button" class="btn-apply-promo" data-combo="borsch,cutlet,compote">Добавить набор в корзину</button>
+                </div>
+
+                <div class="promo-card">
+                    <div class="promo-header">
+                        <span class="promo-title">🍝 Комбо «Потом придумаю»</span>
+                        <span class="promo-badge">Только в приложении</span>
+                    </div>
+                    <p></p>
+                    <button type="button" class="btn-apply-promo" data-combo="pasta,bun,compote">Добавить набор в корзину</button>
+                </div>
+
+
+            </div>
+
+            <div style="text-align: center;">
+                <button type="button" id="ok-promo-btn" class="btn-close">Закрыть</button>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(promoModal);
+
+    // Открытие окна по клику на пункт меню в шапке
+    promoLink.addEventListener('click', (e) => {
+        e.preventDefault();
+        promoModal.classList.add('open');
+    });
+
+    // Закрытие окна
+    const closePromo = () => promoModal.classList.remove('open');
+    document.getElementById('close-promo').addEventListener('click', closePromo);
+    document.getElementById('ok-promo-btn').addEventListener('click', closePromo);
+    promoModal.addEventListener('click', (e) => {
+        if (e.target === promoModal) closePromo();
+    });
+
+    // Добавление комбо-набора в корзину в 1 клик
+    promoModal.querySelectorAll('.btn-apply-promo').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const ids = btn.dataset.combo.split(',');
+            ids.forEach(id => {
+                const card = document.querySelector(`.dish-card[data-id="${id}"]`);
+                if (!card) return;
+                const addBtn = card.querySelector('.btn-add');
+                const plusBtn = card.querySelector('.btn-plus');
+                if (!addBtn.classList.contains('hidden')) {
+                    addBtn.click();
+                } else {
+                    plusBtn.click();
+                }
+            });
+            closePromo();
+            document.getElementById('open-cart-btn')?.click();
+        });
+    });
+});

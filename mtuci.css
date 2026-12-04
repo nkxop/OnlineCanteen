@@ -698,3 +698,79 @@ body {
     padding-top: 15px;
     border-top: 2px solid var(--border-color);
 }
+
+/* Модальное окно специальных предложений */
+.promo-modal-content {
+    position: relative;
+    width: 100%;
+    max-width: 540px;
+    text-align: left;
+    max-height: 85vh;
+    overflow-y: auto;
+}
+
+.promo-modal-content h4 {
+    text-align: center;
+    margin-bottom: 18px;
+}
+
+.promo-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-bottom: 20px;
+}
+
+.promo-card {
+    background-color: var(--bg-color);
+    border: 1px solid var(--border-color);
+    border-left: 4px solid var(--primary);
+    border-radius: 10px;
+    padding: 14px 16px;
+}
+
+.promo-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    gap: 10px;
+}
+
+.promo-title {
+    font-weight: 700;
+    font-size: 1.05rem;
+    color: var(--text-main);
+}
+
+.promo-badge {
+    background-color: var(--selected-bg);
+    color: var(--primary);
+    font-size: 0.8rem;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 12px;
+    white-space: nowrap;
+}
+
+.promo-card p {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    margin: 0 0 10px 0 !important;
+}
+
+.btn-apply-promo {
+    background-color: var(--primary);
+    color: white;
+    border: none;
+    padding: 7px 14px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.btn-apply-promo:hover {
+    background-color: var(--primary-hover);
+}
