@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Столовая №1 — Заказ обедов</title>
+    <link rel="stylesheet" href="mtuci.css">
+</head>
+<body>
+
+    <header class="header">
+        <div class="container header-content">
+            <div class="logo">🍲 <span>МТУСИ</span> Столовая</div>
+            <nav class="nav">
+                <a href="#menu">Меню на сегодня</a>
+                <a href="#order">Оформить заказ</a>
+                <a href="#info">Специальные предложения</a>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero">
+        <div class="container">
+            <h1>Домашние обеды без очереди</h1>
+            <p>Выберите блюда из меню ниже, укажите время прихода, и мы приготовим еду к вашему перерыву.</p>
+            <a href="#menu" class="btn-primary">Перейти к меню</a>
+        </div>
+    </section>
+
+    <main class="container main-layout" id="menu">
+        <!-- Левая колонка: Меню -->
+        <div class="menu-section">
+            <h2>Меню на сегодня</h2>
+
+            <!-- Первые блюда -->
+            <h3 class="category-title">Первые блюда</h3>
+            <div class="menu-grid">
+                <div class="dish-card" data-id="borsch" data-name="Борщ со сметаной" data-price="140">
+                    <div class="card-body">
+                        <div class="dish-emoji">🥣</div>
+                        <div class="dish-info">
+                            <h4>Борщ со сметаной</h4>
+                            <p class="dish-desc">Классический наваристый борщ с говядиной и зеленью (300 мл)</p>
+                            <div class="dish-footer">
+                                <span class="price">140 ₽</span>
+                                <div class="qty-controls">
+                                    <button type="button" class="btn-add">+ Добавить</button>
+                                    <div class="counter hidden">
+                                        <button type="button" class="btn-minus">−</button>
+                                        <span class="qty-value">1</span>
+                                        <button type="button" class="btn-plus">+</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dish-card" data-id="noodles" data-name="Суп-лапша куриная" data-price="120">
+                    <div class="card-body">
+                        <div class="dish-emoji">🍜</div>
+                        <div class="dish-info">
+                            <h4>Суп-лапша куриная</h4>
+                            <p class="dish-desc">Легкий бульон с домашней лапшой и куриным филе (300 мл)</p>
+                            <div class="dish-footer">
+                                <span class="price">120 ₽</span>
+                                <div class="qty-controls">
+                                    <button type="button" class="btn-add">+ Добавить</button>
+                                    <div class="counter hidden">
+                                        <button type="button" class="btn-minus">−</button>
+                                        <span class="qty-value">1</span>
+                                        <button type="button" class="btn-plus">+</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Вторые блюда -->
+            <h3 class="category-title">Вторые блюда и гарниры</h3>
+            <div class="menu-grid">
+                <div class="dish-card" data-id="cutlet" data-name="Котлета пожарская с пюре" data-price="190">
+                    <div class="card-body">
+                        <div class="dish-emoji">🍛</div>
+                        <div class="dish-info">
+                            <h4>Котлета пожарская с пюре</h4>
+                            <p class="dish-desc">Нежная куриная котлета в хрустящей панировке и картофельное пюре (250 г)</p>
+                            <div class="dish-footer">
+                                <span class="price">190 ₽</span>
+                                <div class="qty-controls">
+                                    <button type="button" class="btn-add">+ Добавить</button>
+                                    <div class="counter hidden">
+                                        <button type="button" class="btn-minus">−</button>
+                                        <span class="qty-value">1</span>
+                                        <button type="button" class="btn-plus">+</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dish-card" data-id="pasta" data-name="Паста Карбонара" data-price="210">
+                    <div class="card-body">
+                        <div class="dish-emoji">🍝</div>
+                        <div class="dish-info">
+                            <h4>Паста Карбонара</h4>
+                            <p class="dish-desc">Спагетти в сливочном соусе с беконом и сыром пармезан (280 г)</p>
+                            <div class="dish-footer">
+                                <span class="price">210 ₽</span>
+                                <div class="qty-controls">
+                                    <button type="button" class="btn-add">+ Добавить</button>
+                                    <div class="counter hidden">
+                                        <button type="button" class="btn-minus">−</button>
+                                        <span class="qty-value">1</span>
+                                        <button type="button" class="btn-plus">+</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Напитки и выпечка -->
+            <h3 class="category-title">Напитки и выпечка</h3>
+            <div class="menu-grid">
+                <div class="dish-card" data-id="compote" data-name="Компот из сухофруктов" data-price="50">
+                    <div class="card-body">
+                        <div class="dish-emoji">🥤</div>
+                        <div class="dish-info">
+                            <h4>Компот из сухофруктов</h4>
+                            <p class="dish-desc">Освежающий домашний напиток без лишнего сахара (200 мл)</p>
+                            <div class="dish-footer">
+                                <span class="price">50 ₽</span>
+                                <div class="qty-controls">
+                                    <button type="button" class="btn-add">+ Добавить</button>
+                                    <div class="counter hidden">
+                                        <button type="button" class="btn-minus">−</button>
+                                        <span class="qty-value">1</span>
+                                        <button type="button" class="btn-plus">+</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dish-card" data-id="bun" data-name="Булочка с корицей" data-price="65">
+                    <div class="card-body">
+                        <div class="dish-emoji">🥐</div>
+                        <div class="dish-info">
+                            <h4>Булочка с корицей</h4>
+                            <p class="dish-desc">Свежая сдобная выпечка прямо из печи (100 г)</p>
+                            <div class="dish-footer">
+                                <span class="price">65 ₽</span>
+                                <div class="qty-controls">
+                                    <button type="button" class="btn-add">+ Добавить</button>
+                                    <div class="counter hidden">
+                                        <button type="button" class="btn-minus">−</button>
+                                        <span class="qty-value">1</span>
+                                        <button type="button" class="btn-plus">+</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Правая колонка: Корзина и оформление -->
+        <aside class="order-sidebar" id="order">
+            <div class="order-box">
+                <h3>Ваш заказ</h3>
+                
+                <!-- Динамический список корзины -->
+                <div id="cart-items" class="cart-items">
+                    <p class="empty-cart-msg">Корзина пока пуста. Выберите блюда слева.</p>
+                </div>
+
+                <div class="cart-total">
+                    <span>Итого:</span>
+                    <span id="total-price">0 ₽</span>
+                </div>
+
+                <form id="order-form">
+                    <div class="form-group">
+                        <label for="student-name">Ваше имя и группа</label>
+                        <input type="text" id="student-name" placeholder="Иван Иванов, БВТ2301" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="pickup-time">Время перерыва</label>
+                        <select id="pickup-time" required>
+                            <option value="">Выберите время...</option>
+                                                        <option value="11:05">11:05 (Большой перерыв)</option>
+                            <option value="12:50">12:50 (Обед)</option>
+                            <option value="14:35">14:35 (После 3-й пары)</option>
+                            <option value="16:20">16:20 (Полдник)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Способ получения</label>
+                        <div class="radio-group">
+                            <label><input type="radio" name="pack" value="В зале" checked> В зале</label>
+                            <label><input type="radio" name="pack" value="С собой"> С собой</label>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="comment">Комментарий</label>
+                        <textarea id="comment" rows="2" placeholder="Например: без лука, положить приборы"></textarea>
+                    </div>
+
+                    <button type="submit" id="btn-to-pay" class="btn-submit" disabled>Перейти к оплате</button>
+                </form>
+            </div>
+        </aside>
+    </main>
+
+    <!-- Модальное окно оплаты -->
+    <div id="payment-modal" class="modal">
+        <div class="modal-content payment-modal-content">
+            <button type="button" id="close-payment" class="modal-close-x">✕</button>
+
+            <!-- Шаг 1: Выбор способа и оплата -->
+            <div id="payment-step">
+                <h4>Оплата заказа</h4>
+                <p class="payment-summary">К оплате: <strong id="modal-total">0 ₽</strong></p>
+
+                <div class="payment-methods">
+                    <label class="pay-method active">
+                        <input type="radio" name="pay-type" value="sbp" checked>
+                        <span>📱 СБП (QR-код)</span>
+                    </label>
+                    <label class="pay-method">
+                        <input type="radio" name="pay-type" value="card">
+                        <span>💳 Банковская карта</span>
+                    </label>
+                </div>
+
+                <!-- Блок СБП -->
+                <div id="sbp-block" class="pay-details">
+                    <div class="qr-placeholder">
+                        <img src="https://qrserver.com" alt="QR код СБП">
+                    </div>
+                    <p class="pay-hint">Отсканируйте QR-код камерой телефона или в приложении банка</p>
+                </div>
+
+                <!-- Блок Карты -->
+                <div id="card-block" class="pay-details hidden">
+                    <input type="text" id="card-num" class="pay-input" placeholder="0000 0000 0000 0000" maxlength="19">
+                    <div class="card-row">
+                        <input type="text" id="card-exp" class="pay-input" placeholder="ММ/ГГ" maxlength="5">
+                        <input type="text" id="card-cvc" class="pay-input" placeholder="CVC" maxlength="3">
+                    </div>
+                </div>
+
+                <button type="button" id="confirm-pay-btn" class="btn-submit">Оплатить</button>
+            </div>
+
+            <!-- Шаг 2: Успешная оплата -->
+            <div id="success-step" class="hidden">
+                <div class="success-icon">✅</div>
+                <h4>Оплата прошла успешно!</h4>
+                <p id="order-receipt"></p>
+                <button type="button" id="finish-order-btn" class="btn-close">Отлично</button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer" id="info">
+        <div class="container footer-content">
+            <div>
+                <strong>🍲 МТУСИ Столовая №1</strong>
+                <p>Комплексный обед (суп + второе + напиток) со скидкой 15% с 12:00 до 15:00!</p>
+            </div>
+            <div>
+                <p>Главный корпус, 1 этаж • Пн–Сб: 08:30 – 18:00</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>

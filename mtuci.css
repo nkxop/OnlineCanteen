@@ -373,3 +373,212 @@ body {
         display: none;
     }
 }
+
+/* Утилита скрытия */
+.hidden {
+    display: none !important;
+}
+
+/* Активная карточка блюда (когда выбрано >= 1 шт) */
+.dish-card {
+    cursor: default;
+}
+
+.dish-card.in-cart .card-body {
+    background-color: var(--selected-bg);
+    border-color: var(--selected-border);
+}
+
+/* Кнопки количества в карточке */
+.btn-add {
+    padding: 7px 14px;
+    background-color: #f1f3f5;
+    color: var(--text-main);
+    border: none;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn-add:hover {
+    background-color: var(--primary);
+    color: white;
+}
+
+.counter {
+    display: flex;
+    align-items: center;
+    background-color: var(--primary);
+    border-radius: 20px;
+    padding: 3px;
+    color: white;
+}
+
+.btn-minus, .btn-plus {
+    width: 26px;
+    height: 26px;
+    border: none;
+    background: rgba(255,255,255,0.2);
+    color: white;
+    border-radius: 50%;
+    font-size: 1rem;
+    font-weight: bold;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.btn-minus:hover, .btn-plus:hover {
+    background: rgba(255,255,255,0.35);
+}
+
+.qty-value {
+    padding: 0 10px;
+    font-weight: 700;
+    font-size: 0.95rem;
+}
+
+/* Корзина в правой колонке */
+.cart-items {
+    margin: 15px 0;
+    max-height: 240px;
+    overflow-y: auto;
+    border-top: 1px solid var(--border-color);
+    border-bottom: 1px solid var(--border-color);
+    padding: 10px 0;
+}
+
+.empty-cart-msg {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    text-align: center;
+    padding: 10px 0;
+}
+
+.cart-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.9rem;
+    padding: 6px 0;
+}
+
+.cart-item-name {
+    flex: 1;
+    padding-right: 10px;
+}
+
+.cart-item-qty {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    margin-right: 10px;
+}
+
+.cart-item-sum {
+    font-weight: 600;
+}
+
+.cart-total {
+    display: flex;
+    justify-content: space-between;
+    font-size: 1.15rem;
+    font-weight: 800;
+    margin-bottom: 18px;
+}
+
+.btn-submit:disabled {
+    background-color: #ccc;
+    cursor: not-allowed;
+}
+
+/* Модальное окно оплаты */
+.modal.open {
+    display: flex;
+}
+
+.payment-modal-content {
+    position: relative;
+    width: 100%;
+    max-width: 420px;
+}
+
+.modal-close-x {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    background: none;
+    border: none;
+    font-size: 1.2rem;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+.payment-summary {
+    font-size: 1.1rem;
+    color: var(--text-main) !important;
+    margin-bottom: 15px !important;
+}
+
+.payment-methods {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.pay-method {
+    flex: 1;
+    border: 2px solid var(--border-color);
+    border-radius: 8px;
+    padding: 10px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+}
+
+.pay-method input {
+    display: none;
+}
+
+.pay-method.active {
+    border-color: var(--primary);
+    background-color: var(--selected-bg);
+    color: var(--primary);
+}
+
+.qr-placeholder img {
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    padding: 8px;
+    margin-bottom: 10px;
+}
+
+.pay-hint {
+    font-size: 0.8rem !important;
+}
+
+.pay-details {
+    margin-bottom: 20px;
+}
+
+.pay-input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    margin-bottom: 10px;
+    font-size: 0.95rem;
+}
+
+.card-row {
+    display: flex;
+    gap: 10px;
+}
+
+.btn-close {
+    border: none;
+    cursor: pointer;
+}
