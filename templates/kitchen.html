@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Кухня · МТУСИ Столовая{% endblock %}
+{% block head %}
+<style>
+.kitchen {padding-top:32px;padding-bottom:64px}
+.k-heading,.k-row,.k-actions {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.k-heading {margin-bottom:18px}.k-heading h1{font-size:clamp(1.6rem,4vw,2.25rem)}
+.kitchen .order-box{margin-bottom:12px}.kitchen ul{padding:10px 0;list-style:none}
+.kitchen .k-item {padding:6px 0}.kitchen .k-actions{justify-content:flex-start;margin-top:12px}
+.kitchen .k-tag{background:#fff3e0;color:#803300;border-radius:16px;padding:4px 12px;font-weight:650}
+.kitchen button,.kitchen .k-link{font:inherit;font-weight:600;cursor:pointer;border:1px solid #c6c9cd;color:var(--text-main);background:#fff;border-radius:8px;padding:7px 13px;text-decoration:none}
+.kitchen .k-next{background:var(--primary);color:white;border-color:var(--primary)}
+.kitchen summary{cursor:pointer;font-weight:600}.kitchen .k-stock{border-top:1px solid var(--border-color);padding:12px 0}.kitchen section{scroll-margin-top:120px}
+.k-note{color:#565a66;font-size:.92rem}.kitchen .k-comment{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+{% endblock %}
+{% block content %}
+<main class="container kitchen">
+    <div class="k-heading">
+        <div><h1>Очередь кухни</h1><p class="k-note">{% if user.is_superuser %}Все столовые{% else %}{{ user.workplace.canteen }}{% endif %} · Сначала ближайшее время выдачи</p></div>
+        <div class="k-actions"><a class="k-link" href="#availability">Стоп-лист</a><a class="k-link" href="/kitchen/">Обновить очередь</a></div>
+    </div>
+    {% for order in queue %}
+    <article class="order-box">
+        <div class="k-row"><h2>Заказ №{{ order.pk }}</h2><span class="k-tag">{{ order.get_status_display }}</span></div>
+        <p>{{ order.slot|date:"d.m · H:i" }} · {% if order.takeaway %}С собой{% else %}В зале{% endif %}{% if user.is_superuser %} · {{ order.canteen }}{% endif %}</p>
+        <ul>
+        {% for item in order.items.all %}
+            <li class="k-row k-item">
+                <span>{% if item.refunded %}<s>{{ item.name }} × {{ item.quantity }}</s> · Возврат{% else %}{{ item.name }} × {{ item.quantity }}{% endif %}</span>
+                {% if user.is_staff and not item.refunded %}
+                <details><summary>Вернуть позицию</summary>
+                    <form method="post" action="/kitchen/items/{{ item.pk }}/refund/">{% csrf_token %}
+                        <p class="k-note">Все порции этой позиции вернутся в остаток.</p>
+                        <button>Подтвердить учебный возврат</button>
+                    </form>
+                </details>
+                {% endif %}
+            </li>
+        {% endfor %}
+        </ul>
+        {% if order.comment %}<p class="k-comment"><strong>Пожелание студента</strong> · {{ order.comment }}</p>{% endif %}
+        <div class="k-row"><strong>Итого {{ order.total }} ₽</strong>
+            <form method="post" action="/kitchen/orders/{{ order.pk }}/advance/">{% csrf_token %}
+                <input type="hidden" name="current" value="{{ order.status }}">
+                <button class="k-next">{% if order.status == "paid" %}Начать готовить{% elif order.status == "cooking" %}Готов к выдаче{% else %}Отметить выданным{% endif %}</button>
+            </form>
+        </div>
+    </article>
+    {% empty %}
+        <p class="order-box">Очередь пуста. Когда студент подтвердит учебную оплату, обновите очередь.</p>
+    {% endfor %}
+    <section id="availability">
+        <h2 class="category-title">Стоп-лист</h2>
+        <div class="order-box">
+        {% for dish in dishes %}
+            <div class="k-row k-stock">
+                <div><strong>{{ dish.name }}</strong>{% if user.is_superuser %} · {{ dish.canteen }}{% endif %}
+                    <p class="k-note">{% if dish.stopped %}В стоп-листе{% elif dish.stock == 0 %}Порции закончились{% else %}В меню{% endif %} · Остаток {{ dish.stock }}</p>
+                </div>
+                <form method="post" action="/kitchen/dishes/{{ dish.pk }}/stop/">{% csrf_token %}
+                    <input type="hidden" name="stopped" value="{% if dish.stopped %}no{% else %}yes{% endif %}">
+                    <button>{% if dish.stopped %}Убрать из стоп-листа{% else %}В стоп-лист{% endif %}</button>
+                </form>
+            </div>
+        {% empty %}<p>Меню пока пусто.</p>{% endfor %}
+        </div>
+    </section>
+    <details class="order-box"><summary>Завершённые заказы</summary>
+        {% for order in recent %}
+        <p class="k-stock">№{{ order.pk }} · {{ order.slot|date:"d.m H:i" }} · {{ order.get_status_display }} · {{ order.total }} ₽{% if user.is_superuser %} · {{ order.canteen }}{% endif %}</p>
+        {% empty %}<p>История пока пуста.</p>{% endfor %}
+    </details>
+</main>
+{% endblock %}

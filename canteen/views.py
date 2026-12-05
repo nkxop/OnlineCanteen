@@ -1,0 +1,182 @@
+"""Страницы студента и оформление учебного заказа."""
+import json
+import uuid
+from datetime import datetime, timedelta
+
+from django import forms
+from django.contrib import messages
+from django.contrib.auth import login
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from django.contrib.auth.models import User
+from django.db import IntegrityError, transaction
+from django.db.models import F
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST, require_http_methods
+
+from .models import Canteen, Dish, Order, OrderItem, PickupSlot, TAKEAWAY_FEE
+
+
+class LoginForm(AuthenticationForm):
+    username = forms.EmailField(label="Электронная почта")
+
+    def clean_username(self):
+        return self.cleaned_data["username"].lower()
+
+
+class RegisterForm(UserCreationForm):
+    username = forms.EmailField(label="Электронная почта", max_length=150)
+
+    class Meta:
+        model = User
+        fields = ("username",)
+
+    def clean_username(self):
+        email = self.cleaned_data["username"].lower()
+        if User.objects.filter(username=email).exists():
+            raise forms.ValidationError("Этот адрес уже зарегистрирован.")
+        return email
+
+    def save(self, commit=True):
+        self.instance.email = self.cleaned_data["username"]
+        return super().save(commit=commit)
+
+
+@require_http_methods(["GET", "POST"])
+def register(request):
+    form = RegisterForm(request.POST if request.method == "POST" else None)
+    destination = request.POST.get("next") or request.GET.get("next", "")
+    if form.is_valid():
+        try:
+            with transaction.atomic():
+                user = form.save()
+        except IntegrityError:
+            form.add_error("username", "Этот адрес уже зарегистрирован.")
+        else:
+            login(request, user)
+            if url_has_allowed_host_and_scheme(destination, {request.get_host()}):
+                return redirect(destination)
+            return redirect("/")
+    return render(request, "register.html", {"form": form, "next": destination})
+
+
+def available_slots(canteen):
+    """Интервалы из ежедневного расписания на сегодня и завтра."""
+    now = timezone.localtime()
+    starts = list(PickupSlot.objects.filter(canteen=canteen, enabled=True).order_by("start"))
+    slots = []
+    for offset, day_name in enumerate(["Сегодня", "Завтра"]):
+        day = now.date() + timedelta(days=offset)
+        for period in starts:
+            start = timezone.make_aware(datetime.combine(day, period.start))
+            if start > now:
+                end = start + timedelta(minutes=15)
+                slots.append((start.isoformat(), f"{day_name}, {day:%d.%m} · {start:%H:%M}–{end:%H:%M}"))
+    return slots
+
+
+def menu(request):
+    canteens = Canteen.objects.order_by("building", "pk")
+    selected = canteens.first()
+    choice = request.GET.get("canteen")
+    if choice and choice.isascii() and choice.isdecimal() and len(choice) < 10:
+        selected = get_object_or_404(canteens, pk=int(choice))
+    dishes = Dish.objects.filter(canteen=selected, archived=False).select_related("category").order_by("category_id", "pk")
+    return render(request, "menu.html", {
+        "canteens": canteens, "selected": selected, "dishes": dishes,
+        "slots": available_slots(selected), "checkout_token": str(uuid.uuid4()),
+    })
+
+
+def cart_quantities(raw):
+    try:
+        items = json.loads(raw)
+        if not isinstance(items, dict) or not 1 <= len(items) <= 100:
+            raise ValueError
+        quantities = {}
+        for key, qty in items.items():
+            if not key.isascii() or not key.isdecimal() or len(key) > 9 or str(int(key)) != key:
+                raise ValueError
+            if type(qty) is not int or not 1 <= qty <= 99:
+                raise ValueError
+            quantities[int(key)] = qty
+        return quantities
+    except (ValueError, TypeError, RecursionError):
+        raise ValueError("Выберите от 1 до 99 порций каждого блюда.") from None
+
+
+@transaction.atomic
+def place_order(user, data, canteen, token):
+    previous = Order.objects.filter(user=user, token=token).first()
+    if previous:
+        return previous
+    quantities = cart_quantities(data.get("cart"))
+    slot = data.get("slot")
+    if slot not in dict(available_slots(canteen)):
+        raise ValueError("Выбранный интервал уже недоступен. Выберите другое время.")
+    comment = data.get("comment", "").strip()
+    if len(comment) > 300:
+        raise ValueError("Сократите комментарий до 300 символов.")
+    dishes = list(Dish.objects.filter(canteen=canteen, pk__in=quantities, archived=False))
+    if len(dishes) != len(quantities):
+        raise ValueError("Меню изменилось. Проверьте состав корзины.")
+    takeaway = data.get("takeaway") == "on"
+    order = Order.objects.create(user=user, canteen=canteen, token=token, slot=datetime.fromisoformat(slot),
+                                 takeaway=takeaway, packaging=TAKEAWAY_FEE if takeaway else 0, comment=comment)
+    for dish in dishes:
+        count = quantities[dish.pk]
+        if dish.stopped or dish.stock < count:
+            raise ValueError(f"«{dish.name}» сейчас недоступно в таком количестве.")
+        Dish.objects.filter(pk=dish.pk).update(stock=F("stock") - count)
+        OrderItem.objects.create(order=order, dish=dish, name=dish.name, price=dish.price, quantity=count)
+    return order
+
+
+@login_required
+@require_POST
+def checkout(request):
+    point = request.POST.get("canteen", "")
+    if not point.isascii() or not point.isdecimal() or len(point) > 9:
+        messages.error(request, "Выберите столовую для заказа.")
+        return redirect("/")
+    canteen = get_object_or_404(Canteen, pk=point)
+    try:
+        token = uuid.UUID(request.POST.get("token", ""))
+    except ValueError:
+        messages.error(request, "Обновите страницу перед оформлением.")
+        return redirect(f"/?canteen={canteen.pk}#order")
+    try:
+        order = place_order(request.user, request.POST, canteen, token)
+    except ValueError as error:
+        messages.error(request, str(error))
+        return redirect(f"/?canteen={canteen.pk}#order")
+    request.session["completed_token"] = str(token)
+    messages.success(request, f"Заказ №{order.pk} принят. Учебная оплата подтверждена.")
+    return redirect(reverse("orders"))
+
+
+@login_required
+def orders(request):
+    history = Order.objects.filter(user=request.user).select_related("canteen").prefetch_related("items").order_by("-pk")
+    return render(request, "orders.html", {"orders": history, "completed_token": request.session.pop("completed_token", "")})
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def cancel(request, pk):
+    order = get_object_or_404(Order, pk=pk, user=request.user)
+    if order.status != "paid":
+        messages.error(request, "Отменить заказ можно только до начала приготовления.")
+    else:
+        for item in order.items.filter(refunded=False):
+            Dish.objects.filter(pk=item.dish_id).update(stock=F("stock") + item.quantity)
+            item.refunded = True
+            item.save(update_fields=["refunded"])
+        order.status = "refunded"
+        order.save(update_fields=["status"])
+        messages.success(request, "Заказ отменён. Оформлен учебный возврат.")
+    return redirect("orders")

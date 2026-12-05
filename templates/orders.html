@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Мои заказы · Столовая МТУСИ{% endblock %}
+{% block head %}<script src="{% static 'orders.js' %}" defer></script>{% endblock %}
+{% block content %}
+<main class="container history" data-owner="{{ user.pk }}" data-completed="{{ completed_token|default:'' }}">
+    <div class="history-heading"><h1>Мои заказы</h1><a href="/">Перейти к меню</a></div>
+    {% for order in orders %}
+    <article class="order-box receipt">
+        <header class="receipt-header">
+            <div><h2>Заказ №{{ order.pk }}</h2><p class="muted">{{ order.canteen.name }} · {{ order.canteen.building }}</p></div>
+            <strong class="status status-{{ order.status }}">{{ order.get_status_display }}</strong>
+        </header>
+        <p class="pickup"><b>Получение {{ order.slot|date:'d.m в H:i' }}</b> · {% if order.takeaway %}С собой{% else %}В зале{% endif %}</p>
+        {% if order.status == 'ready' %}<p class="notice">Обед готов. Назовите номер заказа на выдаче.</p>{% endif %}
+        <ul class="receipt-lines">
+            {% for item in order.items.all %}<li><span>{{ item.name }}{% if item.refunded %} <small>· Возврат</small>{% endif %}</span><span>{{ item.quantity }} × {{ item.price|floatformat:'-2' }} ₽</span></li>{% endfor %}
+            {% if order.takeaway %}<li><span>Упаковка</span><span>{{ order.packaging }} ₽{% if order.status == 'refunded' %} · Возврат{% endif %}</span></li>{% endif %}
+        </ul>
+        {% if order.comment %}<p class="comment"><b>Комментарий</b> · {{ order.comment }}</p>{% endif %}
+        <div class="receipt-foot"><strong>Итого {{ order.total|floatformat:'-2' }} ₽</strong>
+            {% if order.status == 'paid' %}<form method="post" action="/orders/{{ order.pk }}/cancel/" class="cancel-order">{% csrf_token %}<button class="small-button" type="submit">Отменить заказ</button></form>{% endif %}
+        </div>
+    </article>
+    {% empty %}
+    <div class="order-box empty-state"><h2>Здесь появится ваш первый заказ</h2><p>Выберите столовую, добавьте блюда и подтвердите учебную оплату.</p><a href="/" class="inline-button">Открыть меню</a></div>
+    {% endfor %}
+</main>
+{% endblock %}

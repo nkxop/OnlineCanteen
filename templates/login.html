@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}Вход · Столовая МТУСИ{% endblock %}
+{% block content %}
+<main class="auth-wrap container">
+    <section class="auth-card">
+        <h1>Вход в столовую</h1>
+        <form method="post" class="auth-form">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{% firstof next request.GET.next request.POST.next '' %}">
+            {% include 'fields.html' %}
+            <button class="btn-submit">Войти</button>
+        </form>
+        <p>Первый раз здесь? <a href="/register/?next={{ request.GET.next|urlencode:'' }}">Создать аккаунт</a></p>
+    </section>
+</main>
+{% endblock %}
