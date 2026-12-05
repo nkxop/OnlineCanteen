@@ -774,3 +774,148 @@ body {
 .btn-apply-promo:hover {
     background-color: var(--primary-hover);
 }
+
+/* Плавающая кнопка корзины внизу экрана (только для телефонов) */
+.mobile-bottom-bar {
+    display: none;
+}
+
+@media (max-width: 600px) {
+    /* Отступ снизу страницы, чтобы нижняя кнопка не перекрывала подвал */
+    body {
+        padding-bottom: 75px;
+    }
+
+    /* Компактные горизонтальные карточки блюд на телефоне */
+    .card-body {
+        flex-direction: row;
+        align-items: center;
+        gap: 14px;
+        padding: 14px;
+    }
+
+    .dish-emoji {
+        font-size: 2.2rem;
+        margin-bottom: 0;
+        flex-shrink: 0;
+    }
+
+    .dish-desc {
+        font-size: 0.85rem;
+        margin-bottom: 10px;
+    }
+
+    .dish-footer {
+        padding-top: 8px;
+    }
+
+    /* Плавающая кнопка внизу экрана */
+    .mobile-bottom-bar {
+        position: fixed;
+        bottom: 14px;
+        left: 14px;
+        right: 14px;
+        z-index: 150;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background-color: var(--primary);
+        color: white;
+        padding: 14px 20px;
+        border-radius: 14px;
+        box-shadow: 0 6px 20px rgba(230, 81, 0, 0.4);
+        font-weight: 700;
+        font-size: 1rem;
+        cursor: pointer;
+        transition: transform 0.2s, opacity 0.2s;
+    }
+
+    .mobile-bottom-bar.hidden {
+        display: none !important;
+    }
+
+    .mobile-bottom-bar:active {
+        transform: scale(0.98);
+    }
+
+    /* Увеличиваем кнопки + и - для удобного нажатия пальцем */
+    .btn-minus, .btn-plus {
+        width: 32px;
+        height: 32px;
+        font-size: 1.15rem;
+    }
+
+    .btn-add {
+        padding: 8px 16px;
+        font-size: 0.9rem;
+    }
+}
+/* =========================================
+   Отображение специальных предложений на телефоне
+   ========================================= */
+@media (max-width: 850px) {
+    /* Показываем навигацию, но оставляем в ней только кнопку акций */
+    .nav {
+        display: flex !important;
+        margin-left: auto;
+        margin-right: 10px;
+    }
+
+    .nav a {
+        display: none;
+    }
+
+    .nav a[href="#info"] {
+        display: inline-flex;
+        align-items: center;
+        margin-left: 0;
+        padding: 7px 12px;
+        background-color: var(--selected-bg);
+        color: var(--primary);
+        border: 1px solid var(--selected-border);
+        border-radius: 20px;
+        font-size: 0.85rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    /* Делаем логотип и корзину чуть компактнее, чтобы всё влезло в один ряд */
+    .logo {
+        font-size: 1.15rem;
+    }
+
+    .header-cart-btn {
+        padding: 8px 12px;
+        font-size: 0.85rem;
+    }
+}
+
+/* Фикс наезда логотипа на узких телефонах */
+@media (max-width: 480px) {
+    .header-content {
+        gap: 6px;
+    }
+
+    /* Убираем слово "Столовая", оставляя только "🍲 МТУСИ" */
+    .logo {
+        font-size: 0;
+        display: flex;
+        align-items: center;
+        flex-shrink: 0;
+    }
+
+    .logo::before {
+        content: "🍲 ";
+        font-size: 1.15rem;
+        margin-right: 4px;
+    }
+
+    .logo span {
+        font-size: 1.1rem;
+    }
+
+    .nav {
+        margin-left: auto;
+        margin-right: 4px;
+    }
+}

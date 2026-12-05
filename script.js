@@ -327,3 +327,43 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 });
+
+// Мобильная нижняя панель корзины и проверка viewport
+document.addEventListener('DOMContentLoaded', () => {
+    // Гарантируем правильный масштаб на мобильных устройствах
+    if (!document.querySelector('meta[name="viewport"]')) {
+        const meta = document.createElement('meta');
+        meta.name = 'viewport';
+        meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0';
+        document.head.appendChild(meta);
+    }
+
+    const openCartBtn = document.getElementById('open-cart-btn');
+    const cartItems = document.getElementById('cart-items');
+    const totalPriceEl = document.getElementById('total-price');
+    if (!openCartBtn || !cartItems || !totalPriceEl) return;
+
+    // Создаем нижнюю плавающую панель для телефона
+    const mobileBar = document.createElement('div');
+    mobileBar.className = 'mobile-bottom-bar hidden';
+    mobileBar.innerHTML = `
+        <span>🛒 Заказ (<span id="mob-bar-count">0</span>)</span>
+        <span id="mob-bar-total">0 ₽</span>
+    `;
+    document.body.appendChild(mobileBar);
+
+    mobileBar.addEventListener('click', () => openCartBtn.click());
+
+    // Синхронизируем нижнюю панель с изменениями в корзине
+    const syncMobileBar = () => {
+        const countText = document.getElementById('header-cart-count')?.textContent || '0';
+        const count = parseInt(countText, 10) || 0;
+
+        document.getElementById('mob-bar-count').textContent = count;
+        document.getElementById('mob-bar-total').textContent = totalPriceEl.textContent;
+        mobileBar.classList.toggle('hidden', count === 0);
+    };
+
+    const observer = new MutationObserver(syncMobileBar);
+    observer.observe(cartItems, { childList: true, subtree: true });
+});
