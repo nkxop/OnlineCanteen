@@ -5,7 +5,7 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 
-from .models import Canteen, Category, Dish, Order, OrderItem, PickupSlot, StaffProfile
+from .models import Canteen, Category, Dish, Order, OrderItem, StaffProfile
 
 
 User = get_user_model()
@@ -102,11 +102,6 @@ class DishAdmin(LocalAdmin):
             super().save_model(request, obj, form, change)
 
 
-@admin.register(PickupSlot)
-class PickupSlotAdmin(LocalAdmin):
-    list_display = ("start", "canteen", "enabled")
-
-
 class EmployeeForm(forms.ModelForm):
     active = forms.BooleanField(label="Разрешить вход", required=False, initial=True)
 
@@ -180,7 +175,7 @@ class EmployeeAdmin(LocalAdmin):
 
 class ReceiptLine(admin.TabularInline):
     model = OrderItem
-    fields = ("name", "price", "quantity", "refunded")
+    fields = ("name", "price", "quantity", "discount", "refunded")
     readonly_fields = fields
     extra = 0
     can_delete = False
@@ -200,7 +195,7 @@ class ReceiptLine(admin.TabularInline):
 @admin.register(Order)
 class OrderAdmin(LocalAdmin):
     list_display = ("id", "canteen", "slot", "status", "amount")
-    fields = ("user", "canteen", "slot", "status", "takeaway", "comment", "created_at", "amount")
+    fields = ("user", "canteen", "slot", "status", "takeaway", "recipient", "method", "comment", "created_at", "amount")
     inlines = (ReceiptLine,)
     ordering = ("-created_at",)
 

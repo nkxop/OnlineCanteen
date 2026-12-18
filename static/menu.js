@@ -1,4 +1,7 @@
 const form = document.querySelector("#checkout");
+const drawer = document.querySelector("#order");
+const payment = document.querySelector("#payment");
+const offers = JSON.parse(document.querySelector("#offers-data").textContent);
 const currentCanteen = form.elements.canteen.value;
 const cartKey = "mtuci-cart-" + form.dataset.owner;
 const guestKey = "mtuci-cart-guest";
@@ -52,19 +55,28 @@ if (sameCanteen()) {
         if (!stock || !Number.isInteger(quantity) || quantity < 1) delete cart.items[id];
         else cart.items[id] = Math.min(quantity, stock);
     }
-    form.elements.takeaway.checked = Boolean(cart.takeaway);
+    form.elements.pickup.value = cart.takeaway ? "away" : "hall";
+    form.elements.recipient.value = cart.recipient || "";
     form.elements.comment.value = cart.comment || "";
-    if (Array.from(form.elements.slot.options).some(option => option.value === cart.slot)) {
-        form.elements.slot.value = cart.slot;
+    const saved = typeof cart.slot === "string" ? cart.slot : "";
+    const day = saved.slice(0, 10);
+    if (Array.from(form.elements.day.options).some(option => option.value === day)) {
+        form.elements.day.value = day;
+        form.elements.slot.value = saved.slice(11, 16);
     }
     saveCart();
 }
 
-function changeQuantity(id, delta) {
+function prepareCart() {
     if (!sameCanteen()) {
-        if (Object.keys(cart.items).length && !window.confirm("Очистить корзину другой столовой и начать новый заказ?")) return;
+        if (Object.keys(cart.items).length && !window.confirm("Очистить корзину другой столовой и начать новый заказ?")) return false;
         cart = emptyCart();
     }
+    return true;
+}
+
+function changeQuantity(id, delta) {
+    if (!prepareCart()) return;
     const quantity = Math.min(cards.get(id).stock, (cart.items[id] || 0) + delta);
     if (quantity > 0) cart.items[id] = quantity;
     else delete cart.items[id];
@@ -84,36 +96,42 @@ function quantityButton(label, symbol, onClick, disabled) {
     return button;
 }
 
+function counter(id, dish, quantity) {
+    const controls = document.createElement("span");
+    controls.className = "steps";
+    controls.append(
+        quantityButton("Убрать порцию: " + dish.name, "−", () => changeQuantity(id, -1), false),
+        String(quantity),
+        quantityButton("Добавить порцию: " + dish.name, "+", () => changeQuantity(id, 1), quantity >= dish.stock)
+    );
+    return controls;
+}
+
 function renderCart() {
     const items = sameCanteen() ? cart.items : {};
     const lines = document.querySelector("#cart-lines");
     lines.replaceChildren();
     let subtotal = 0;
+    let count = 0;
     for (const [id, dish] of cards) {
         const quantity = items[id] || 0;
         const pick = dish.element.querySelector(".pick");
+        const controls = dish.element.querySelector(".card-controls");
         dish.element.classList.toggle("selected", quantity > 0);
-        pick.setAttribute("aria-pressed", String(quantity > 0));
-        if (!dish.stock) continue;
-        pick.textContent = quantity ? "✓ В заказе" : "+ Выбрать";
+        pick.hidden = quantity > 0;
+        controls.hidden = !quantity;
         if (!quantity) continue;
+        controls.replaceChildren(counter(id, dish, quantity));
+        count += quantity;
         subtotal += quantity * dish.price;
         const row = document.createElement("li");
         const name = document.createElement("span");
-        name.textContent = dish.name;
-        const controls = document.createElement("span");
-        controls.className = "steps";
-        controls.append(
-            quantityButton("Убрать порцию: " + dish.name, "−", () => changeQuantity(id, -1), false),
-            String(quantity),
-            quantityButton("Добавить порцию: " + dish.name, "+", () => changeQuantity(id, 1), quantity >= dish.stock)
-        );
-        row.append(name, controls);
+        name.textContent = dish.name + " · " + quantity * dish.price + " ₽";
+        row.append(name, counter(id, dish, quantity));
         lines.append(row);
     }
-    const hasItems = Object.keys(items).length > 0;
     const empty = document.querySelector("#empty-cart");
-    empty.hidden = hasItems;
+    empty.hidden = count > 0;
     empty.textContent = "Выберите блюдо из меню, чтобы добавить его в заказ.";
     if (!sameCanteen() && Object.keys(cart.items).length) {
         const link = document.createElement("a");
@@ -121,33 +139,133 @@ function renderCart() {
         link.textContent = "Вернуться к корзине другой столовой";
         empty.replaceChildren(link);
     }
-    const total = subtotal + (hasItems && form.elements.takeaway.checked ? 15 : 0);
-    document.querySelector("#total").textContent = total.toLocaleString("ru-RU") + " ₽";
+    let saving = 0;
+    offers.forEach((offer, index) => {
+        const sets = Math.min(...offer.ids.map(id => items[id] || 0));
+        saving += offer.discount * sets;
+        const add = document.querySelector('[data-offer="' + index + '"]');
+        add.disabled = offer.ids.some(id => (items[id] || 0) >= cards.get(id).stock);
+        add.textContent = add.disabled ? "Недостаточно порций" : "Добавить набор в корзину";
+    });
+    const discount = document.querySelector("#saving");
+    discount.hidden = !saving;
+    discount.textContent = "Скидка за набор −" + saving + " ₽";
+    const takeaway = form.elements.pickup.value === "away";
+    form.elements.takeaway.value = takeaway ? "on" : "";
+    const total = subtotal - saving + (count && takeaway ? Number(form.dataset.fee) : 0);
+    form.elements.expected.value = total;
     form.elements.cart.value = JSON.stringify(items);
-    if (form.querySelector("#pay")) form.querySelector("#pay").disabled = !hasItems || !form.elements.slot.value;
+    document.querySelector("#count").textContent = count;
+    document.querySelector("#clear").hidden = !count;
+    document.querySelector(".mobile-cart").hidden = !count;
+    document.querySelector("#mobile-count").textContent = "Корзина (" + count + ")";
+    document.querySelectorAll("#total, #mobile-total, #pay-total").forEach(el => {
+        el.textContent = total.toLocaleString("ru-RU") + " ₽";
+    });
+    if (payment) document.querySelector("#pay").disabled = !count;
 }
 
 for (const [id, dish] of cards) {
-    dish.element.querySelector(".pick").addEventListener("click", () => {
-        const quantity = sameCanteen() ? (cart.items[id] || 0) : 0;
-        changeQuantity(id, quantity ? -quantity : 1);
-    });
+    dish.element.querySelector(".pick").addEventListener("click", () => changeQuantity(id, 1));
 }
-form.addEventListener("input", () => {
-    if (sameCanteen()) {
-        cart.takeaway = form.elements.takeaway.checked;
-        cart.comment = form.elements.comment.value;
-        cart.slot = form.elements.slot.value;
+document.querySelectorAll("[data-open]").forEach(button => {
+    button.addEventListener("click", () => document.getElementById(button.dataset.open).showModal());
+});
+document.querySelectorAll("dialog").forEach(dialog => {
+    dialog.querySelector(".close").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", event => {
+        if (event.target !== dialog) return;
+        const box = dialog.getBoundingClientRect();
+        if (event.clientX < box.left || event.clientX > box.right ||
+            event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+    });
+});
+document.querySelectorAll("[data-offer]").forEach(button => {
+    button.addEventListener("click", () => {
+        if (!prepareCart()) return;
+        const offer = offers[button.dataset.offer];
+        for (const id of offer.ids) cart.items[id] = (cart.items[id] || 0) + 1;
+        delete cart.pending;
         saveCart();
-    }
+        renderCart();
+        document.querySelector("#promos").close();
+        drawer.showModal();
+    });
+});
+document.querySelector("#clear").addEventListener("click", () => {
+    cart = emptyCart();
+    form.reset();
+    saveCart();
     renderCart();
 });
-form.addEventListener("submit", () => {
-    cart.pending = form.elements.token.value;
+form.addEventListener("input", () => {
+    if (!sameCanteen()) return;
+    cart.takeaway = form.elements.pickup.value === "away";
+    cart.comment = form.elements.comment.value;
+    cart.slot = form.elements.day.value + "T" + form.elements.slot.value;
+    cart.recipient = form.elements.recipient.value;
     saveCart();
-    form.querySelector("#pay").disabled = true;
+    renderCart();
 });
+
+if (payment) {
+    const number = document.querySelector("#number");
+    const expiry = document.querySelector("#expiry");
+    const code = document.querySelector("#code");
+    const digits = input => input.value.replace(/[^0-9]/g, "");
+    number.oninput = () => number.value = digits(number).slice(0, 16).replace(/(....)(?=.)/g, "$1 ");
+    expiry.oninput = () => expiry.value = digits(expiry).slice(0, 4).replace(/^(..)(.)/, "$1/$2");
+    code.oninput = () => code.value = digits(code).slice(0, 3);
+    document.querySelector("#demo-card").onclick = () => {
+        number.value = "0000 0000 0000 0000";
+        expiry.value = "12/30";
+        code.value = "000";
+    };
+    function showMethod() {
+        const card = form.elements.method.value === "card";
+        document.querySelector("#card").hidden = !card;
+        document.querySelector("#sbp").hidden = card;
+    }
+    payment.addEventListener("change", showMethod);
+    function validateTime() {
+        const time = form.elements.slot;
+        const pickup = Date.parse(form.elements.day.value + "T" + time.value + ":00+03:00");
+        time.setCustomValidity(pickup <= Date.now() ? "Укажите будущее время по Москве." : "");
+    }
+    form.elements.day.addEventListener("input", validateTime);
+    form.elements.slot.addEventListener("input", validateTime);
+    form.addEventListener("reset", () => form.elements.slot.setCustomValidity(""));
+    function review() {
+        validateTime();
+        if (!form.reportValidity() || document.querySelector("#pay").disabled) return;
+        showMethod();
+        payment.showModal();
+    }
+    document.querySelector("#pay").onclick = review;
+    payment.addEventListener("close", () => {
+        number.value = expiry.value = code.value = "";
+    });
+    form.addEventListener("submit", event => {
+        if (!payment.open) {
+            event.preventDefault();
+            review();
+            return;
+        }
+        if (form.elements.method.value === "card" &&
+            (digits(number).length !== 16 || !/^(0[1-9]|1[0-2])[/][0-9]{2}$/.test(expiry.value) || digits(code).length !== 3)) {
+            event.preventDefault();
+            window.alert("Нажмите «Заполнить учебными данными» или проверьте формат полей.");
+            return;
+        }
+        cart.pending = form.elements.token.value;
+        saveCart();
+        document.querySelector("#confirm").disabled = true;
+    });
+} else {
+    form.addEventListener("submit", event => event.preventDefault());
+}
 renderCart();
+if (location.hash === "#order") drawer.showModal();
 
 const building = document.querySelector("#building-picker");
 const canteen = document.querySelector("#canteen-picker");

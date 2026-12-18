@@ -17,7 +17,8 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST, require_http_methods
 
-from .models import Canteen, Dish, Order, OrderItem, PickupSlot, TAKEAWAY_FEE
+from .offers import offers_for
+from .models import Canteen, Dish, Order, OrderItem, TAKEAWAY_FEE
 
 
 class LoginForm(AuthenticationForm):
@@ -63,19 +64,23 @@ def register(request):
     return render(request, "register.html", {"form": form, "next": destination})
 
 
-def available_slots(canteen):
-    """Интервалы из ежедневного расписания на сегодня и завтра."""
+def pickup_datetime(data):
     now = timezone.localtime()
-    starts = list(PickupSlot.objects.filter(canteen=canteen, enabled=True).order_by("start"))
-    slots = []
-    for offset, day_name in enumerate(["Сегодня", "Завтра"]):
-        day = now.date() + timedelta(days=offset)
-        for period in starts:
-            start = timezone.make_aware(datetime.combine(day, period.start))
-            if start > now:
-                end = start + timedelta(minutes=15)
-                slots.append((start.isoformat(), f"{day_name}, {day:%d.%m} · {start:%H:%M}–{end:%H:%M}"))
-    return slots
+    value = data.get("slot", "")
+    try:
+        if "day" in data:
+            local = datetime.strptime(f"{data['day']} {value}", "%Y-%m-%d %H:%M")
+            pickup = timezone.make_aware(local)
+        else:
+            # Корзина, открытая до обновления, отправляет дату и время одним полем.
+            pickup = timezone.localtime(datetime.fromisoformat(value))
+    except (ValueError, OverflowError):
+        raise ValueError("Укажите день и время получения в формате ЧЧ:ММ.") from None
+    if pickup <= now:
+        raise ValueError("Это время уже прошло. Укажите будущее время по Москве.")
+    if pickup.date() > now.date() + timedelta(days=1) or pickup.second or pickup.microsecond:
+        raise ValueError("Выберите сегодня или завтра и укажите часы и минуты.")
+    return pickup
 
 
 def menu(request):
@@ -85,9 +90,12 @@ def menu(request):
     if choice and choice.isascii() and choice.isdecimal() and len(choice) < 10:
         selected = get_object_or_404(canteens, pk=int(choice))
     dishes = Dish.objects.filter(canteen=selected, archived=False).select_related("category").order_by("category_id", "pk")
+    today = timezone.localdate()
     return render(request, "menu.html", {
         "canteens": canteens, "selected": selected, "dishes": dishes,
-        "slots": available_slots(selected), "checkout_token": str(uuid.uuid4()),
+        "offers": offers_for(dishes), "fee": TAKEAWAY_FEE,
+        "today": today, "tomorrow": today + timedelta(days=1),
+        "checkout_token": str(uuid.uuid4()),
     })
 
 
@@ -114,24 +122,33 @@ def place_order(user, data, canteen, token):
     if previous:
         return previous
     quantities = cart_quantities(data.get("cart"))
-    slot = data.get("slot")
-    if slot not in dict(available_slots(canteen)):
-        raise ValueError("Выбранный интервал уже недоступен. Выберите другое время.")
+    slot = pickup_datetime(data)
     comment = data.get("comment", "").strip()
     if len(comment) > 300:
         raise ValueError("Сократите комментарий до 300 символов.")
     dishes = list(Dish.objects.filter(canteen=canteen, pk__in=quantities, archived=False))
     if len(dishes) != len(quantities):
         raise ValueError("Меню изменилось. Проверьте состав корзины.")
+    recipient = data.get("recipient", "").strip()
+    method = data.get("method", "")
+    if len(recipient) > 100 or method not in ("", "card", "sbp"):
+        raise ValueError("Проверьте имя и способ учебной оплаты.")
+    discounts = {}
+    for offer in offers_for(dishes):
+        count = min(quantities[int(key)] for key in offer["ids"])
+        discounts[offer["main"]] = count * offer["discount"]
     takeaway = data.get("takeaway") == "on"
-    order = Order.objects.create(user=user, canteen=canteen, token=token, slot=datetime.fromisoformat(slot),
+    order = Order.objects.create(recipient=recipient, method=method, user=user, canteen=canteen, token=token, slot=slot,
                                  takeaway=takeaway, packaging=TAKEAWAY_FEE if takeaway else 0, comment=comment)
     for dish in dishes:
         count = quantities[dish.pk]
         if dish.stopped or dish.stock < count:
             raise ValueError(f"«{dish.name}» сейчас недоступно в таком количестве.")
         Dish.objects.filter(pk=dish.pk).update(stock=F("stock") - count)
-        OrderItem.objects.create(order=order, dish=dish, name=dish.name, price=dish.price, quantity=count)
+        OrderItem.objects.create(order=order, dish=dish, name=dish.name, price=dish.price, quantity=count,
+                                 discount=discounts.get(dish.pk, 0))
+    if "expected" in data and str(order.total) != data["expected"]:
+        raise ValueError("Стоимость заказа изменилась. Проверьте новую сумму и подтвердите заказ ещё раз.")
     return order
 
 
@@ -154,6 +171,7 @@ def checkout(request):
         messages.error(request, str(error))
         return redirect(f"/?canteen={canteen.pk}#order")
     request.session["completed_token"] = str(token)
+    request.session["completed_id"] = order.pk
     messages.success(request, f"Заказ №{order.pk} принят. Учебная оплата подтверждена.")
     return redirect(reverse("orders"))
 
@@ -161,7 +179,7 @@ def checkout(request):
 @login_required
 def orders(request):
     history = Order.objects.filter(user=request.user).select_related("canteen").prefetch_related("items").order_by("-pk")
-    return render(request, "orders.html", {"orders": history, "completed_token": request.session.pop("completed_token", "")})
+    return render(request, "orders.html", {"orders": history, "completed_id": request.session.pop("completed_id", None), "completed_token": request.session.pop("completed_token", "")})
 
 
 @login_required

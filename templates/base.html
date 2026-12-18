@@ -14,6 +14,7 @@
         <a class="logo" href="/"><span class="logo-mark" aria-hidden="true">🍲</span> МТУСИ <span class="brand-tail">Столовая</span></a>
         <nav class="nav" aria-label="Основная навигация">
             <a href="/#menu"{% if request.path == '/' %} aria-current="page"{% endif %}>Меню</a>
+            {% block menu_actions %}{% endblock %}
             {% if user.is_authenticated %}
                 <a href="/orders/"{% if request.path == '/orders/' %} aria-current="page"{% endif %}>Мои заказы</a>
                 {% if user.is_superuser or user.workplace %}<a href="/kitchen/">Кухня</a>{% endif %}
@@ -31,6 +32,5 @@
 </div>
 {% endif %}
 {% block content %}{% endblock %}
-<footer class="footer"><div class="container footer-content"><strong>МТУСИ Столовая</strong><span>Проектный практикум · Учебный сервис</span></div></footer>
 </body>
 </html>

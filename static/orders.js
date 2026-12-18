@@ -1,3 +1,4 @@
+document.querySelector("#success")?.showModal();
 const historyPage = document.querySelector(".history");
 const token = historyPage.dataset.completed;
 if (token) {

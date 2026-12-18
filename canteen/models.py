@@ -80,6 +80,8 @@ class Order(models.Model):
     ]
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     canteen = models.ForeignKey(Canteen, on_delete=models.PROTECT)
+    recipient = models.CharField("Имя и группа", max_length=100, blank=True)
+    method = models.CharField("Учебная оплата", max_length=4, choices=[("sbp", "СБП"), ("card", "Карта")], blank=True)
     token = models.UUIDField("Ключ оформления")
     status = models.CharField("Статус", max_length=12, choices=STATES, default="paid")
     slot = models.DateTimeField("Время выдачи")
@@ -97,7 +99,7 @@ class Order(models.Model):
     def total(self):
         if self.status == "refunded":
             return 0
-        return self.packaging + sum(i.price * i.quantity for i in self.items.all() if not i.refunded)
+        return self.packaging + sum(i.price * i.quantity - i.discount for i in self.items.all() if not i.refunded)
 
     def __str__(self):
         return f"Заказ №{self.pk}"
@@ -109,6 +111,7 @@ class OrderItem(models.Model):
     name = models.CharField("Блюдо при покупке", max_length=100)
     price = models.PositiveIntegerField("Цена при покупке, ₽")
     quantity = models.PositiveIntegerField("Порций")
+    discount = models.PositiveIntegerField("Скидка за все порции, ₽", default=0)
     refunded = models.BooleanField("Возвращено", default=False)
 
     class Meta:

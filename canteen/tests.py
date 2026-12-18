@@ -1,6 +1,8 @@
 """Сквозные сценарии через реальные маршруты и отдельную тестовую базу."""
 import json
-import uuid
+from datetime import timedelta
+
+from django.utils import timezone
 
 from django.contrib.auth.models import User
 from django.core.management import call_command
@@ -25,7 +27,7 @@ class CanteenFlowTests(TestCase):
         menu = self.client.get("/", {"canteen": self.point.pk})
         self.assertEqual(menu.status_code, 200)
         self.data = {"canteen": self.point.pk, "token": menu.context["checkout_token"],
-                     "slot": menu.context["slots"][0][0], "takeaway": "on",
+                     "day": menu.context["tomorrow"].isoformat(), "slot": "13:07", "takeaway": "on",
                      "cart": json.dumps({self.soup.pk: 1, self.drink.pk: 1})}
 
     def buy(self):
@@ -36,12 +38,16 @@ class CanteenFlowTests(TestCase):
         order = self.buy()
         self.buy()
         self.assertEqual(order.total, 205)
+        self.assertEqual(timezone.localtime(order.slot).strftime("%H:%M"), "13:07")
+        self.assertContains(self.client.get("/orders/"), "13:07")
         self.soup.refresh_from_db()
         self.assertEqual(self.soup.stock, 29)
         Dish.objects.filter(pk=self.soup.pk).update(price=180)
         self.assertEqual(order.total, 205)
         self.client.force_login(self.cook)
-        self.assertContains(self.client.get("/kitchen/"), f"№{order.pk}")
+        queue = self.client.get("/kitchen/")
+        self.assertContains(queue, f"№{order.pk}")
+        self.assertContains(queue, "13:07")
         for current, target in [("paid", "cooking"), ("cooking", "ready"), ("ready", "done")]:
             for _ in range(2):
                 self.client.post(f"/kitchen/orders/{order.pk}/advance/", {"current": current})
@@ -64,7 +70,10 @@ class CanteenFlowTests(TestCase):
 
     def test_bad_inputs_and_cross_canteen(self):
         other = Dish.objects.exclude(canteen=self.point).first()
-        for field, value in [("cart", json.dumps({other.pk: 1})), ("cart", "[]"),
+        today = timezone.localdate()
+        for field, value in [("day", (today - timedelta(days=1)).isoformat()),
+                             ("day", (today + timedelta(days=2)).isoformat()),
+                             ("slot", "25:00"), ("slot", ""), ("cart", json.dumps({other.pk: 1})), ("cart", "[]"),
                              ("cart", json.dumps({self.soup.pk: -1})), ("slot", "2000-01-01")]:
             self.client.post("/checkout/", {**self.data, field: value})
             self.assertFalse(Order.objects.exists())
@@ -104,3 +113,25 @@ class CanteenFlowTests(TestCase):
         self.assertFalse(User.objects.get(username="new@demo.test").is_staff)
         self.client.post("/logout/")
         self.assertRedirects(self.client.post("/login/", {"username": "NEW@demo.test", "password": password}), "/")
+
+    def test_combo_discount_refund_and_payment(self):
+        main = Dish.objects.get(canteen=self.point, name="Котлета пожарская с пюре")
+        self.data.update(cart=json.dumps({self.soup.pk: 2, main.pk: 2, self.drink.pk: 2}),
+                         method="card", recipient="Иван", expected="655")
+        order = self.buy()
+        self.assertEqual((order.total, order.method, order.recipient), (655, "card", "Иван"))
+        item = order.items.get(dish=main)
+        self.assertEqual(item.discount, 120)
+        self.client.force_login(self.manager)
+        self.client.post(f"/kitchen/items/{item.pk}/refund/")
+        self.assertEqual(order.total, 395)
+        main.refresh_from_db()
+        self.assertEqual(main.stock, 30)
+
+    def test_price_change_requires_confirmation(self):
+        self.data.update(expected="205", method="sbp")
+        Dish.objects.filter(pk=self.drink.pk).update(price=80)
+        self.client.post("/checkout/", self.data)
+        self.assertFalse(Order.objects.exists())
+        self.soup.refresh_from_db()
+        self.assertEqual(self.soup.stock, 30)

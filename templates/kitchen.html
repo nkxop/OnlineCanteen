@@ -24,6 +24,7 @@
     <article class="order-box">
         <div class="k-row"><h2>Заказ №{{ order.pk }}</h2><span class="k-tag">{{ order.get_status_display }}</span></div>
         <p>{{ order.slot|date:"d.m · H:i" }} · {% if order.takeaway %}С собой{% else %}В зале{% endif %}{% if user.is_superuser %} · {{ order.canteen }}{% endif %}</p>
+        {% if order.recipient %}<p>{{ order.recipient }}</p>{% endif %}
         <ul>
         {% for item in order.items.all %}
             <li class="k-row k-item">

@@ -7,14 +7,23 @@
     <div class="history-heading"><h1>Мои заказы</h1><a href="/">Перейти к меню</a></div>
     {% for order in orders %}
     <article class="order-box receipt">
+        {% if order.pk == completed_id %}
+        <dialog aria-label="Заказ принят" class="popup" id="success">
+            <h2>Заказ №{{ order.pk }} принят!</h2>
+            <p>{{ order.recipient|default:"Студент" }}, ждём вас {{ order.slot|date:"d.m в H:i" }}.</p>
+            <p>{{ order.canteen }} · {% if order.takeaway %}С собой{% else %}В зале{% endif %}</p>
+            <form method="dialog"><button class="btn-submit">Отлично</button></form>
+        </dialog>
+        {% endif %}
         <header class="receipt-header">
             <div><h2>Заказ №{{ order.pk }}</h2><p class="muted">{{ order.canteen.name }} · {{ order.canteen.building }}</p></div>
             <strong class="status status-{{ order.status }}">{{ order.get_status_display }}</strong>
         </header>
         <p class="pickup"><b>Получение {{ order.slot|date:'d.m в H:i' }}</b> · {% if order.takeaway %}С собой{% else %}В зале{% endif %}</p>
         {% if order.status == 'ready' %}<p class="notice">Обед готов. Назовите номер заказа на выдаче.</p>{% endif %}
+        {% if order.method %}<p>Учебная оплата · {{ order.get_method_display }}{% if order.recipient %} · {{ order.recipient }}{% endif %}</p>{% endif %}
         <ul class="receipt-lines">
-            {% for item in order.items.all %}<li><span>{{ item.name }}{% if item.refunded %} <small>· Возврат</small>{% endif %}</span><span>{{ item.quantity }} × {{ item.price|floatformat:'-2' }} ₽</span></li>{% endfor %}
+            {% for item in order.items.all %}<li><span>{{ item.name }}{% if item.discount %} (скидка {{ item.discount }} ₽){% endif %}{% if item.refunded %} <small>· Возврат</small>{% endif %}</span><span>{{ item.quantity }} × {{ item.price|floatformat:'-2' }} ₽</span></li>{% endfor %}
             {% if order.takeaway %}<li><span>Упаковка</span><span>{{ order.packaging }} ₽{% if order.status == 'refunded' %} · Возврат{% endif %}</span></li>{% endif %}
         </ul>
         {% if order.comment %}<p class="comment"><b>Комментарий</b> · {{ order.comment }}</p>{% endif %}

@@ -1,10 +1,8 @@
-from datetime import time
-
 from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from canteen.models import Canteen, Category, Dish, PickupSlot, StaffProfile
+from canteen.models import Canteen, Category, Dish, StaffProfile
 
 # Названия, описания и цены из исходного макета.
 MENU = [
@@ -16,6 +14,9 @@ MENU = [
     ("Вторые блюда и гарниры", "Гуляш из говядины", "Тушёная говядина в томатной подливе (150 г)", 190),
     ("Салаты и напитки", "Винегрет овощной", "Свёкла, картофель, морковь, солёный огурец, масло (150 г)", 85),
     ("Салаты и напитки", "Компот из сухофруктов", "Охлаждённый домашний компот (250 мл)", 50),
+    ("Вторые блюда и гарниры", "Котлета пожарская с пюре", "Куриная котлета в хрустящей панировке с картофельным пюре (250 г)", 190),
+    ("Вторые блюда и гарниры", "Паста Карбонара", "Спагетти в сливочном соусе с беконом и сыром пармезан (280 г)", 210),
+    ("Салаты и напитки", "Булочка с корицей", "Свежая сдобная выпечка прямо из печи (100 г)", 65),
 ]
 
 
@@ -25,7 +26,7 @@ class Command(BaseCommand):
     @transaction.atomic
     def handle(self, *args, **options):
         points = []
-        menus = [range(8), (0, 2, 3, 7), (1, 4, 5, 7), (0, 3, 6, 7), (1, 2, 4, 6, 7)]
+        menus = [range(len(MENU)), (0, 2, 3, 7), (1, 4, 5, 7), (0, 3, 6, 7), (1, 2, 4, 6, 7)]
         for number, indices in enumerate(menus, start=1):
             building = "Главный корпус «А»" if number <= 3 else "Корпус «НО»"
             point, _ = Canteen.objects.get_or_create(name=f"Столовая №{number}", building=building)
@@ -36,9 +37,6 @@ class Command(BaseCommand):
                 Dish.objects.get_or_create(canteen=point, name=name, defaults={
                     "category": category, "description": description, "price": price, "stock": 30,
                 })
-            for hour in range(11, 16):
-                for minute in (0, 15, 30, 45):
-                    PickupSlot.objects.get_or_create(canteen=point, start=time(hour, minute))
 
         for role in ("student", "kitchen", "manager", "admin"):
             email = f"{role}@demo.test"

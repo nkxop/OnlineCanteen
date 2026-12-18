@@ -1,6 +1,10 @@
 {% extends 'base.html' %}
 {% load static l10n %}
 {% block head %}<script src="{% static 'menu.js' %}" defer></script>{% endblock %}
+{% block menu_actions %}
+    <button class="text-action" data-open="promos">Спецпредложения</button>
+    <button class="cart-open" data-open="order">Корзина <span id="count">0</span></button>
+{% endblock %}
 {% block content %}
 <section class="hero">
     <div class="container hero-inner">
@@ -13,13 +17,13 @@
     </div>
 </section>
 <main class="container menu-page" id="menu">
-    <div class="menu-heading"><h2>Меню на сегодня</h2><a class="cart-jump" href="#order">К заказу ↓</a></div>
+    <div class="menu-heading"><h2>Меню на сегодня</h2></div>
     <form method="get" action="/#menu" class="location-form" id="location-form">
         <label>Корпус<select id="building-picker">{% regroup canteens|dictsort:'building' by building as buildings %}{% for group in buildings %}<option{% if group.grouper == selected.building %} selected{% endif %}>{{ group.grouper }}</option>{% endfor %}</select></label>
         <label>Столовая<select name="canteen" id="canteen-picker">{% for place in canteens %}<option value="{{ place.pk }}" data-building="{{ place.building }}"{% if place == selected %} selected{% endif %}>{{ place.name }}</option>{% endfor %}</select></label>
         <noscript><p>Для работы корзины включите JavaScript в браузере.</p></noscript>
     </form>
-    <div class="main-layout">
+    <div class="catalog">
         <section aria-label="Блюда">
         {% regroup dishes by category as groups %}
         {% if groups %}
@@ -36,7 +40,7 @@
             <article class="dish-card" data-id="{{ dish.pk }}" data-price="{{ dish.price|unlocalize }}" data-stock="{% if dish.stopped %}0{% else %}{{ dish.stock|unlocalize }}{% endif %}">
                 <h4>{{ dish.name }}</h4><p class="dish-desc">{{ dish.description }}</p>
                 <div class="dish-footer"><strong class="price">{{ dish.price|floatformat:'-2' }} ₽</strong>
-                <button type="button" class="pick" aria-label="Выбрать блюдо {{ dish.name }}" aria-pressed="false"{% if dish.stopped or not dish.stock %} disabled{% endif %}>{% if dish.stopped or not dish.stock %}Закончилось{% else %}+ Выбрать{% endif %}</button></div>
+                <button type="button" class="pick" aria-label="Выбрать блюдо {{ dish.name }}" aria-pressed="false"{% if dish.stopped or not dish.stock %} disabled{% endif %}>{% if dish.stopped or not dish.stock %}Закончилось{% else %}+ Выбрать{% endif %}</button><span class="steps card-controls" hidden></span></div>
                 {% if dish.stock and not dish.stopped %}<small>В наличии · {{ dish.stock }} порц.</small>{% endif %}
             </article>
             {% endfor %}
@@ -44,26 +48,80 @@
         </section>
         {% empty %}<p class="empty">Меню этой столовой пока пусто.</p>{% endfor %}
         </section>
-        <aside class="order-sidebar" id="order">
-            <h2>Ваш заказ</h2><p class="muted">{{ selected.name }}{% if selected %} · {{ selected.building }}{% endif %}</p>
+        <dialog class="drawer popup" id="order" aria-label="Корзина">
+            <div class="dialog-head"><h2>Ваш заказ</h2><button class="text-action" id="clear" hidden>Очистить</button><button class="close" aria-label="Закрыть">×</button></div>
+            {% for message in messages %}<p class="notice {{ message.tags }}">{{ message }}</p>{% endfor %}
+            <p class="muted">{{ selected.name }}{% if selected %} · {{ selected.building }}{% endif %}</p>
             <ul id="cart-lines" class="cart-lines" aria-label="Состав корзины"></ul>
             <p class="empty-cart" id="empty-cart">Выберите блюдо из меню, чтобы добавить его в заказ.</p>
-            <form id="checkout" method="post" action="/checkout/" data-owner="{{ user.pk|default:'guest' }}">
+            <form id="checkout" data-fee="{{ fee }}" method="post" action="/checkout/" data-owner="{{ user.pk|default:'guest' }}">
                 {% csrf_token %}<input type="hidden" name="token" value="{{ checkout_token }}">
                 <input type="hidden" name="canteen" value="{{ selected.pk }}">
                 <input type="hidden" name="cart" value="{}">
-                <label class="field">Время получения<select id="slot" name="slot" required>{% for value,label in slots %}<option value="{{ value }}">{{ label }}</option>{% empty %}<option value="">Нет доступного времени</option>{% endfor %}</select></label>
-                <label class="check"><input type="checkbox" name="takeaway"> С собой в упаковке <span>+15 ₽</span></label>
+                <input type="hidden" name="expected">
+                <label class="field">Имя и группа<input type="text" name="recipient" maxlength="100" placeholder="Иван Иванов, БВТ2301" required></label>
+                <div class="pickup-fields">
+                    <label class="field">День получения
+                        <select name="day" required>
+                            <option value="{{ today|date:'Y-m-d' }}">Сегодня, {{ today|date:'d.m' }}</option>
+                            <option value="{{ tomorrow|date:'Y-m-d' }}">Завтра, {{ tomorrow|date:'d.m' }}</option>
+                        </select>
+                    </label>
+                    <label class="field">Время (МСК)
+                        <input type="time" id="slot" name="slot" step="60" required>
+                    </label>
+                </div>
+                <div class="methods">
+                    <label><input type="radio" name="pickup" value="hall" checked> В зале</label>
+                    <label><input type="radio" name="pickup" value="away"> С собой (+{{ fee }} ₽)</label>
+                </div>
+                <input type="hidden" name="takeaway" value="">
                 <label class="field">Комментарий для кухни<textarea name="comment" maxlength="300" rows="2" placeholder="Например, положите приборы"></textarea></label>
+                <div id="saving" hidden></div>
                 <div class="total"><strong>Итого</strong><strong id="total" aria-live="polite">0 ₽</strong></div>
                 {% if user.is_authenticated %}
-                <button class="btn-submit" id="pay" type="submit" disabled>Подтвердить учебную оплату</button>
+                <button class="btn-submit" id="pay" type="button" disabled>Перейти к оплате</button>
                 <p class="payment-note">Деньги с карты не списываются.</p>
                 {% else %}
                 <a class="btn-submit" href="/login/?next={{ request.get_full_path|urlencode:'' }}">Войти для оформления</a>
                 {% endif %}
             </form>
-        </aside>
+        </dialog>
+        <button class="mobile-cart" data-open="order" hidden><span id="mobile-count"></span><strong id="mobile-total"></strong></button>
+        {{ offers|json_script:"offers-data" }}
+        <dialog id="promos" class="popup" aria-label="Специальные предложения">
+            <div class="dialog-head"><h2>Специальные предложения</h2><button class="close" aria-label="Закрыть">×</button></div>
+            {% for offer in offers %}
+            <section class="combo">
+                <h3>{{ offer.title }}</h3>
+                <p>{{ offer.names|join:", " }}</p>
+                <strong>{{ offer.price }} ₽</strong> {% if offer.discount %}<s>{{ offer.original }} ₽</s>{% endif %}
+                <button class="btn-submit" data-offer="{{ forloop.counter0 }}">Добавить набор в корзину</button>
+            </section>
+            {% empty %}<p>Сейчас наборы доступны в столовой №1 главного корпуса «А».</p>{% endfor %}
+        </dialog>
+        {% if user.is_authenticated %}
+        <dialog id="payment" class="popup" aria-label="Учебная оплата">
+            <div class="dialog-head"><h2>Учебная оплата</h2><button class="close" aria-label="Закрыть">×</button></div>
+            <p>Сумма заказа <strong id="pay-total"></strong></p>
+            <div class="methods">
+                <label><input type="radio" form="checkout" name="method" value="sbp" checked> СБП</label>
+                <label><input type="radio" form="checkout" name="method" value="card"> Карта</label>
+            </div>
+            <section id="sbp"><img width="158" src="{% static 'demo-qr.svg' %}" alt="Учебный QR-код"><p>QR-код содержит только учебную надпись.</p></section>
+            <section id="card" hidden>
+                <label class="field">Номер учебной карты<input id="number" placeholder="0000 0000 0000 0000" inputmode="numeric" maxlength="19" autocomplete="off"></label>
+                <div class="methods">
+                    <label>Срок<input id="expiry" inputmode="numeric" maxlength="5" placeholder="ММ/ГГ" autocomplete="off"></label>
+                    <label>Код<input id="code" inputmode="numeric" maxlength="3" placeholder="000" autocomplete="off"></label>
+                </div>
+                <button id="demo-card" class="small-button">Заполнить учебными данными</button>
+                <p>Используйте только учебные данные.</p>
+            </section>
+            <p class="payment-note">Деньги не списываются.</p>
+            <button type="submit" form="checkout" class="btn-submit" id="confirm">Подтвердить учебную оплату</button>
+        </dialog>
+        {% endif %}
     </div>
 </main>
 {% endblock %}
