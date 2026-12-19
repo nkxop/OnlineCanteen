@@ -31,6 +31,10 @@ if (form.dataset.owner !== "guest") {
     }
 }
 if (!cart) cart = emptyCart();
+if ("recipient" in cart) {
+    delete cart.recipient;
+    saveCart();
+}
 
 function saveCart() {
     try { localStorage.setItem(cartKey, JSON.stringify(cart)); }
@@ -56,7 +60,6 @@ if (sameCanteen()) {
         else cart.items[id] = Math.min(quantity, stock);
     }
     form.elements.pickup.value = cart.takeaway ? "away" : "hall";
-    form.elements.recipient.value = cart.recipient || "";
     form.elements.comment.value = cart.comment || "";
     const saved = typeof cart.slot === "string" ? cart.slot : "";
     const day = saved.slice(0, 10);
@@ -203,7 +206,6 @@ form.addEventListener("input", () => {
     cart.takeaway = form.elements.pickup.value === "away";
     cart.comment = form.elements.comment.value;
     cart.slot = form.elements.day.value + "T" + form.elements.slot.value;
-    cart.recipient = form.elements.recipient.value;
     saveCart();
     renderCart();
 });

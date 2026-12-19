@@ -8,7 +8,7 @@ from django.contrib.auth.models import User
 from django.core.management import call_command
 from django.test import Client, TestCase
 
-from .models import Canteen, Dish, Order
+from .models import Canteen, Dish, Order, StudentProfile
 
 
 class CanteenFlowTests(TestCase):
@@ -40,6 +40,7 @@ class CanteenFlowTests(TestCase):
         self.assertEqual(order.total, 205)
         self.assertEqual(timezone.localtime(order.slot).strftime("%H:%M"), "13:07")
         self.assertContains(self.client.get("/orders/"), "13:07")
+        self.assertContains(self.client.get("/orders/"), "Никола, БПИ2503")
         self.soup.refresh_from_db()
         self.assertEqual(self.soup.stock, 29)
         Dish.objects.filter(pk=self.soup.pk).update(price=180)
@@ -48,6 +49,7 @@ class CanteenFlowTests(TestCase):
         queue = self.client.get("/kitchen/")
         self.assertContains(queue, f"№{order.pk}")
         self.assertContains(queue, "13:07")
+        self.assertContains(queue, "Никола, БПИ2503")
         for current, target in [("paid", "cooking"), ("cooking", "ready"), ("ready", "done")]:
             for _ in range(2):
                 self.client.post(f"/kitchen/orders/{order.pk}/advance/", {"current": current})
@@ -108,18 +110,50 @@ class CanteenFlowTests(TestCase):
     def test_registration_and_login(self):
         self.client.logout()
         password = "CanteenStudent23!"
-        response = self.client.post("/register/", {"username": "New@demo.test", "password1": password, "password2": password})
+        data = {"username": "New@demo.test", "password1": password, "password2": password}
+        response = self.client.post("/register/", {**data, "name": "  Анна  ", "study_group": " бпи2502 "})
         self.assertRedirects(response, "/")
         self.assertFalse(User.objects.get(username="new@demo.test").is_staff)
         self.client.post("/logout/")
         self.assertRedirects(self.client.post("/login/", {"username": "NEW@demo.test", "password": password}), "/")
+        self.assertContains(self.client.get("/"), "Анна, БПИ2502")
+        self.assertEqual(self.buy().recipient, "Анна, БПИ2502")
+        self.assertNotContains(self.client.get("/orders/"), "Никола")
+
+    def test_registration_requires_name_and_group(self):
+        self.client.logout()
+        password = "CanteenStudent23!"
+        data = {"username": "empty@demo.test", "password1": password, "password2": password}
+        for name, group in [(" ", "БПИ2503"), ("Анна", ""), ("А" * 71, "БПИ2503"), ("Анна", "Б" * 29)]:
+            response = self.client.post("/register/", {**data, "name": name, "study_group": group})
+            self.assertEqual(response.status_code, 200)
+            self.assertFalse(User.objects.filter(username=data["username"]).exists())
+
+    def test_existing_account_completes_profile_once(self):
+        self.client.logout()
+        self.assertRedirects(self.client.get("/profile/"), "/login/?next=/profile/")
+        user = User.objects.create_user("existing@demo.test")
+        self.client.force_login(user)
+        menu = self.client.get("/")
+        self.assertContains(menu, "Заполнить профиль")
+        self.assertNotContains(menu, 'id="pay"')
+        self.client.post("/checkout/", {**self.data, "recipient": "Чужое имя"})
+        self.assertFalse(Order.objects.exists())
+        url = f"/profile/?canteen={self.point.pk}"
+        response = self.client.post(url, {"name": "Алиса", "study_group": "бпи2501"})
+        self.assertRedirects(response, f"/?canteen={self.point.pk}#order")
+        self.client.post(url, {"name": "Другое имя", "study_group": "БПИ2502"})
+        self.assertEqual(str(StudentProfile.objects.get(user=user)), "Алиса, БПИ2501")
+        self.assertNotContains(self.client.get("/"), 'name="recipient"')
+        self.assertEqual(self.buy().recipient, "Алиса, БПИ2501")
 
     def test_combo_discount_refund_and_payment(self):
         main = Dish.objects.get(canteen=self.point, name="Котлета пожарская с пюре")
         self.data.update(cart=json.dumps({self.soup.pk: 2, main.pk: 2, self.drink.pk: 2}),
                          method="card", recipient="Иван", expected="655")
         order = self.buy()
-        self.assertEqual((order.total, order.method, order.recipient), (655, "card", "Иван"))
+        self.assertEqual((order.total, order.method, order.recipient), (655, "card", "Никола, БПИ2503"))
+        self.assertContains(self.client.get("/orders/"), "Никола, БПИ2503")
         item = order.items.get(dish=main)
         self.assertEqual(item.discount, 120)
         self.client.force_login(self.manager)

@@ -2,7 +2,7 @@ from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from canteen.models import Canteen, Category, Dish, StaffProfile
+from canteen.models import Canteen, Category, Dish, StaffProfile, StudentProfile
 
 # Названия, описания и цены из исходного макета.
 MENU = [
@@ -45,4 +45,8 @@ class Command(BaseCommand):
                                                 is_staff=role in ("manager", "admin"), is_superuser=role == "admin")
                 if role in ("kitchen", "manager"):
                     StaffProfile.objects.create(user=user, canteen=points[0])
+        StudentProfile.objects.get_or_create(
+            user=User.objects.get(username="student@demo.test"),
+            defaults={"name": "Никола", "study_group": "БПИ2503"},
+        )
         self.stdout.write(self.style.SUCCESS("Демонстрационные данные готовы. Аккаунты перечислены в README.md."))

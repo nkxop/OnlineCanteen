@@ -21,7 +21,8 @@
         </header>
         <p class="pickup"><b>Получение {{ order.slot|date:'d.m в H:i' }}</b> · {% if order.takeaway %}С собой{% else %}В зале{% endif %}</p>
         {% if order.status == 'ready' %}<p class="notice">Обед готов. Назовите номер заказа на выдаче.</p>{% endif %}
-        {% if order.method %}<p>Учебная оплата · {{ order.get_method_display }}{% if order.recipient %} · {{ order.recipient }}{% endif %}</p>{% endif %}
+        {% if order.method %}<p>Учебная оплата · {{ order.get_method_display }}{% if order.recipient %} · {{ order.recipient }}{% endif %}</p>
+        {% elif order.recipient %}<p>{{ order.recipient }}</p>{% endif %}
         <ul class="receipt-lines">
             {% for item in order.items.all %}<li><span>{{ item.name }}{% if item.discount %} (скидка {{ item.discount }} ₽){% endif %}{% if item.refunded %} <small>· Возврат</small>{% endif %}</span><span>{{ item.quantity }} × {{ item.price|floatformat:'-2' }} ₽</span></li>{% endfor %}
             {% if order.takeaway %}<li><span>Упаковка</span><span>{{ order.packaging }} ₽{% if order.status == 'refunded' %} · Возврат{% endif %}</span></li>{% endif %}

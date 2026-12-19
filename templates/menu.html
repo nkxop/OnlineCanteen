@@ -59,7 +59,11 @@
                 <input type="hidden" name="canteen" value="{{ selected.pk }}">
                 <input type="hidden" name="cart" value="{}">
                 <input type="hidden" name="expected">
-                <label class="field">Имя и группа<input type="text" name="recipient" maxlength="100" placeholder="Иван Иванов, БВТ2301" required></label>
+                {% if user.student_profile %}
+                <p class="field">Имя и группа <strong>{{ user.student_profile }}</strong></p>
+                {% elif user.is_authenticated %}
+                <p class="field">Заполните профиль один раз. Имя и группа появятся во всех новых заказах.</p>
+                {% endif %}
                 <div class="pickup-fields">
                     <label class="field">День получения
                         <select name="day" required>
@@ -79,9 +83,11 @@
                 <label class="field">Комментарий для кухни<textarea name="comment" maxlength="300" rows="2" placeholder="Например, положите приборы"></textarea></label>
                 <div id="saving" hidden></div>
                 <div class="total"><strong>Итого</strong><strong id="total" aria-live="polite">0 ₽</strong></div>
-                {% if user.is_authenticated %}
+                {% if user.student_profile %}
                 <button class="btn-submit" id="pay" type="button" disabled>Перейти к оплате</button>
                 <p class="payment-note">Деньги с карты не списываются.</p>
+                {% elif user.is_authenticated %}
+                <a class="btn-submit" href="{% url 'profile' %}?canteen={{ selected.pk }}">Заполнить профиль</a>
                 {% else %}
                 <a class="btn-submit" href="/login/?next={{ request.get_full_path|urlencode:'' }}">Войти для оформления</a>
                 {% endif %}
@@ -100,7 +106,7 @@
             </section>
             {% empty %}<p>Сейчас наборы доступны в столовой №1 главного корпуса «А».</p>{% endfor %}
         </dialog>
-        {% if user.is_authenticated %}
+        {% if user.student_profile %}
         <dialog id="payment" class="popup" aria-label="Учебная оплата">
             <div class="dialog-head"><h2>Учебная оплата</h2><button class="close" aria-label="Закрыть">×</button></div>
             <p>Сумма заказа <strong id="pay-total"></strong></p>

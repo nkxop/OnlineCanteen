@@ -61,6 +61,19 @@ class PickupSlot(models.Model):
         return f"{self.canteen} · {self.start:%H:%M}"
 
 
+class StudentProfile(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, related_name="student_profile", on_delete=models.CASCADE)
+    name = models.CharField("Имя", max_length=70)
+    study_group = models.CharField("Группа", max_length=28)
+
+    class Meta:
+        verbose_name = "профиль студента"
+        verbose_name_plural = "профили студентов"
+
+    def __str__(self):
+        return f"{self.name}, {self.study_group}"
+
+
 class StaffProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, related_name="workplace", on_delete=models.CASCADE)
     canteen = models.ForeignKey(Canteen, on_delete=models.PROTECT, verbose_name="Столовая")

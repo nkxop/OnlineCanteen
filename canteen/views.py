@@ -18,7 +18,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST, require_http_methods
 
 from .offers import offers_for
-from .models import Canteen, Dish, Order, OrderItem, TAKEAWAY_FEE
+from .models import Canteen, Dish, Order, OrderItem, StudentProfile, TAKEAWAY_FEE
 
 
 class LoginForm(AuthenticationForm):
@@ -28,12 +28,28 @@ class LoginForm(AuthenticationForm):
         return self.cleaned_data["username"].lower()
 
 
-class RegisterForm(UserCreationForm):
+class ProfileForm(forms.Form):
+    name = forms.CharField(label="Имя", max_length=70)
+    study_group = forms.CharField(label="Группа", max_length=28, help_text="Например, БПИ2503")
+
+    def clean_study_group(self):
+        group = self.cleaned_data["study_group"].upper()
+        if len(group) > 28:
+            raise forms.ValidationError("Укажите группу длиной до 28 символов.")
+        return group
+
+    def create_profile(self, user):
+        StudentProfile.objects.get_or_create(user=user, defaults={
+            "name": self.cleaned_data["name"], "study_group": self.cleaned_data["study_group"],
+        })
+
+
+class RegisterForm(UserCreationForm, ProfileForm):
     username = forms.EmailField(label="Электронная почта", max_length=150)
 
     class Meta:
         model = User
-        fields = ("username",)
+        fields = ("username", "name", "study_group")
 
     def clean_username(self):
         email = self.cleaned_data["username"].lower()
@@ -54,6 +70,7 @@ def register(request):
         try:
             with transaction.atomic():
                 user = form.save()
+                form.create_profile(user)
         except IntegrityError:
             form.add_error("username", "Этот адрес уже зарегистрирован.")
         else:
@@ -62,6 +79,23 @@ def register(request):
                 return redirect(destination)
             return redirect("/")
     return render(request, "register.html", {"form": form, "next": destination})
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def profile(request):
+    """Аккаунты, созданные до появления профилей, заполняют данные один раз."""
+    canteen = request.GET.get("canteen", "")
+    back = "/#order"
+    if canteen.isascii() and canteen.isdecimal() and len(canteen) <= 9:
+        back = f"/?canteen={canteen}#order"
+    if hasattr(request.user, "student_profile"):
+        return redirect(back)
+    form = ProfileForm(request.POST if request.method == "POST" else None)
+    if form.is_valid():
+        form.create_profile(request.user)
+        return redirect(back)
+    return render(request, "profile.html", {"form": form, "back": back})
 
 
 def pickup_datetime(data):
@@ -129,10 +163,14 @@ def place_order(user, data, canteen, token):
     dishes = list(Dish.objects.filter(canteen=canteen, pk__in=quantities, archived=False))
     if len(dishes) != len(quantities):
         raise ValueError("Меню изменилось. Проверьте состав корзины.")
-    recipient = data.get("recipient", "").strip()
+    # В заказе остаётся копия данных аккаунта на момент покупки.
+    profile = getattr(user, "student_profile", None)
+    if not profile:
+        raise ValueError("Перед оформлением укажите имя и группу в профиле.")
+    recipient = str(profile)
     method = data.get("method", "")
-    if len(recipient) > 100 or method not in ("", "card", "sbp"):
-        raise ValueError("Проверьте имя и способ учебной оплаты.")
+    if method not in ("", "card", "sbp"):
+        raise ValueError("Проверьте способ учебной оплаты.")
     discounts = {}
     for offer in offers_for(dishes):
         count = min(quantities[int(key)] for key in offer["ids"])
